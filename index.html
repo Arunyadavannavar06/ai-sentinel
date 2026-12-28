@@ -1,0 +1,243 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Sentinel | URL Security Analyzer</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;font-family:Arial,sans-serif;
+ background:#081323;color:#e8f0ff;
+}
+header{
+ padding:24px 7%;border-bottom:1px solid #24354c;
+ display:flex;justify-content:space-between;align-items:center;
+}
+.logo{font-size:24px;font-weight:bold;color:#55b8ff}
+header span{color:#91a5c2;font-size:13px}
+main{max-width:950px;margin:65px auto;padding:20px}
+h1{text-align:center;font-size:36px}
+.subtitle{text-align:center;color:#9aacc4;line-height:1.6}
+.panel{
+ background:#112139;border:1px solid #263c58;
+ border-radius:15px;padding:28px;margin-top:35px;
+}
+label{display:block;margin-bottom:12px;font-weight:bold}
+.input-row{display:flex;gap:10px}
+input{
+ flex:1;min-width:0;padding:16px;border-radius:8px;
+ border:1px solid #3b506c;background:#09172a;
+ color:white;font-size:15px;
+}
+button{
+ border:0;border-radius:8px;padding:15px 23px;
+ background:#168cf0;color:white;font-weight:bold;
+ cursor:pointer;
+}
+button:hover{background:#0875d0}
+.result{display:none;margin-top:25px}
+.score{text-align:center;padding:25px}
+.score strong{font-size:48px;display:block}
+.status{font-size:21px;font-weight:bold;margin-top:10px}
+.good{color:#39d99b}
+.medium{color:#ffbd52}
+.bad{color:#ff667c}
+.unknown{color:#a9b7ca}
+ul{line-height:2;color:#c3d2e6}
+.history{margin-top:25px}
+.history-item{
+ padding:12px;border-bottom:1px solid #263c58;
+ overflow-wrap:anywhere;color:#c3d2e6;
+}
+footer{text-align:center;color:#73869f;padding:35px;font-size:13px}
+@media(max-width:600px){
+ .input-row{flex-direction:column}
+ h1{font-size:28px}
+}
+</style>
+</head>
+<body>
+<header>
+ <div class="logo">◈ AI SENTINEL</div>
+ <span>URL SECURITY ANALYZER</span>
+</header>
+
+<main>
+ <h1>Detect Suspicious URLs</h1>
+ <p class="subtitle">
+ Analyze website links and identify potentially suspicious
+ characteristics using our URL detection engine.
+ </p>
+
+ <section class="panel">
+  <label for="url">Enter website URL</label>
+  <div class="input-row">
+   <input id="url" type="text"
+    placeholder="https://example.com">
+   <button onclick="scanURL()">Analyze URL</button>
+  </div>
+
+  <div class="result" id="result">
+   <div class="score">
+    <strong id="score">0/100</strong>
+    <div class="status" id="status"></div>
+    <p id="summary"></p>
+   </div>
+   <h3>Security analysis</h3>
+   <ul id="reasons"></ul>
+   <p id="advice"></p>
+  </div>
+ </section>
+
+ <section class="panel history">
+  <h3>Recent Scan History</h3>
+  <div id="history">No scans yet.</div>
+  <button onclick="clearHistory()" style="margin-top:15px">
+   Clear History
+  </button>
+ </section>
+</main>
+
+<footer>
+ AI Sentinel | Academic Cybersecurity Project
+ <br>Initial version: Rule-based URL analysis
+</footer>
+
+<script>
+let historyData = JSON.parse(
+ localStorage.getItem("sentinelHistory") || "[]"
+);
+
+function showHistory(){
+ const box=document.getElementById("history");
+ box.innerHTML="";
+ if(historyData.length===0){
+  box.textContent="No scans yet.";
+  return;
+ }
+ historyData.slice(0,8).forEach(item=>{
+  const div=document.createElement("div");
+  div.className="history-item";
+  div.textContent=item.url+" — "+item.status;
+  box.appendChild(div);
+ });
+}
+
+function scanURL(){
+ const input=document.getElementById("url").value.trim();
+ const result=document.getElementById("result");
+ const reasons=document.getElementById("reasons");
+
+ result.style.display="block";
+ reasons.innerHTML="";
+
+ let parsed;
+ try{
+  parsed=new URL(
+   /^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(input)
+   ? input : "https://"+input
+  );
+  if(!["http:","https:"].includes(parsed.protocol))
+   throw new Error();
+  if(!parsed.hostname.includes(".") ||
+     parsed.hostname.startsWith(".") ||
+     parsed.hostname.endsWith("."))
+   throw new Error();
+ }catch(e){
+  document.getElementById("score").textContent="N/A";
+  document.getElementById("status").textContent="INVALID URL";
+  document.getElementById("status").className="status unknown";
+  document.getElementById("summary").textContent=
+   "Please enter a valid HTTP or HTTPS website address.";
+  reasons.innerHTML="<li>URL format could not be validated.</li>";
+  document.getElementById("advice").textContent="";
+  return;
+ }
+
+ const host=parsed.hostname.toLowerCase();
+ const full=input.toLowerCase();
+ let score=0;
+ let findings=[];
+
+ function flag(points,message){
+  score+=points;
+  findings.push(message);
+ }
+
+ if(parsed.protocol==="http:")
+  flag(15,"Uses HTTP instead of encrypted HTTPS.");
+
+ if(/^(\d{1,3}\.){3}\d{1,3}$/.test(host))
+  flag(25,"Uses an IP address instead of a normal domain.");
+
+ if(full.includes("@"))
+  flag(25,"Contains an @ symbol which may obscure the intended destination.");
+
+ if(host.includes("xn--"))
+  flag(20,"Contains an internationalized/punycode domain.");
+
+ if(host.split(".").length>4)
+  flag(10,"Contains an unusually large number of subdomains.");
+
+ if(full.length>100)
+  flag(10,"The URL is unusually long.");
+
+ if(/login|verify|account|password|secure|update|banking/i.test(full))
+  flag(10,"Contains words commonly used in phishing lures.");
+
+ if(/bit\.ly|tinyurl\.com|t\.co|cutt\.ly/i.test(host))
+  flag(15,"Uses a URL shortening service.");
+
+ if(/\.zip$|\.top$|\.click$|\.xyz$/i.test(host))
+  flag(10,"Uses a domain extension that deserves additional scrutiny.");
+
+ score=Math.min(score,100);
+
+ let status="LOW RISK";
+ let className="good";
+ let summary="Few suspicious characteristics were detected.";
+
+ if(score>=50){
+  status="HIGH RISK";
+  className="bad";
+  summary="Several suspicious characteristics were detected.";
+ }else if(score>=25){
+  status="MEDIUM RISK";
+  className="medium";
+  summary="Some suspicious characteristics require attention.";
+ }
+
+ if(findings.length===0)
+  findings.push("No suspicious indicators were detected by these basic checks.");
+
+ document.getElementById("score").textContent=score+"/100";
+ document.getElementById("status").textContent=status;
+ document.getElementById("status").className="status "+className;
+ document.getElementById("summary").textContent=summary;
+ document.getElementById("advice").textContent=
+  "Important: This is a preliminary heuristic assessment, not a verified safety verdict. Do not enter passwords or personal information on unfamiliar websites.";
+
+ findings.forEach(item=>{
+  const li=document.createElement("li");
+  li.textContent=item;
+  reasons.appendChild(li);
+ });
+
+ historyData.unshift({url:input,status:status});
+ historyData=historyData.slice(0,8);
+ localStorage.setItem("sentinelHistory",JSON.stringify(historyData));
+ showHistory();
+}
+
+function clearHistory(){
+ historyData=[];
+ localStorage.removeItem("sentinelHistory");
+ showHistory();
+}
+
+showHistory();
+</script>
+</body>
+</html>
