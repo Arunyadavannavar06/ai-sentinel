@@ -225,7 +225,8 @@ if (aiResult && Number.isFinite(Number(aiResult.phishing_probability))) {
   findings.push("No suspicious indicators were detected by these basic checks.");
 
  document.getElementById("score").textContent=score+"/100";
- document.getElementById("status").textContent=status;
+ document.getElementById("status").textContent =
+    aiResult ? aiResult.prediction.toUpperCase() : status;;
  document.getElementById("status").className="status "+className;
  document.getElementById("summary").textContent=summary;
  document.getElementById("advice").textContent=
