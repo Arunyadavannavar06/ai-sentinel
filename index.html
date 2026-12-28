@@ -192,7 +192,19 @@ async function scanURL(){
 
  if(/\.zip$|\.top$|\.click$|\.xyz$/i.test(host))
   flag(10,"Uses a domain extension that deserves additional scrutiny.");
+const aiResult = await checkWithAI(parsed.href);
 
+if (aiResult && Number.isFinite(Number(aiResult.phishing_probability))) {
+    const probability = Number(aiResult.phishing_probability);
+
+    score = Math.round(probability * 100);
+
+    findings.push("AI Model Prediction: " + aiResult.prediction);
+    findings.push("AI Phishing Probability: " + score + "%");
+
+} else {
+    findings.push("AI model unavailable. Showing preliminary rule-based results.");
+}
  score=Math.min(score,100);
 
  let status="LOW RISK";
